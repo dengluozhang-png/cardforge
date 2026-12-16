@@ -25,7 +25,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 CARD_ROOT = Path(__file__).resolve().parent.parent / "cards"
-_TOKEN_RE = re.compile(r"[a-zA-Z][a-zA-Z0-9_-]{1,}|[\u4e00-\u9fff]")
+_TOKEN_RE = re.compile(r"[a-zA-Z][a-zA-Z0-9_-]{1,}|[\u4e00-\u9fff]+")
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 _STOPWORDS = frozenset(
     "the a an and or of to in on for is are was were be been with without what which who "
     "how why when where this that these those it its as at by from not no do does did "
@@ -33,24 +34,35 @@ _STOPWORDS = frozenset(
     "most less least like just also than then there their them they you your we our us "
     "i me my mine today very much many some any every each other another such only own "
     "same so if because while during before after above below up down out off again further "
-    "的是了在和不也有这那之与及其或被把为一个"
     .split()
 )
+# Chinese function characters; kept as a set of single chars (no whitespace in CJK,
+# so they cannot be represented as space-separated words).
+_CJK_STOPCHARS = frozenset("的是了在和不也有这那之与及其或被把为一个")
 
 
 def tokenize(text: str) -> list[str]:
-    """Latin words + CJK chars/bigrams, stopwords removed (lightweight bilingual)."""
-    tokens = [t for t in _TOKEN_RE.findall(text.lower()) if t not in _STOPWORDS]
+    """Latin words + CJK bigrams, stopwords removed (lightweight bilingual).
+
+    CJK runs skip stopword characters and emit bigrams only (a single-char
+    run is kept as a unigram). Unigrams and bigrams are never emitted
+    together, avoiding triple-counting each two-character CJK word.
+    """
     out: list[str] = []
-    for t in tokens:
-        if re.match(r"[\u4e00-\u9fff]", t):
-            out.append(t)
-        else:
-            out.append(t)
-    # CJK bigrams
-    cjk = [t for t in tokens if re.match(r"[\u4e00-\u9fff]", t)]
-    for i in range(len(cjk) - 1):
-        out.append(cjk[i] + cjk[i + 1])
+    for m in _TOKEN_RE.findall(text.lower()):
+        if not _CJK_RE.match(m):
+            if m not in _STOPWORDS:
+                out.append(m)
+            continue
+        # CJK run -> bigrams only (no unigrams + bigrams double counting).
+        # Stopword chars are checked per character so they actually filter CJK.
+        for i in range(len(m)):
+            if m[i] in _CJK_STOPCHARS:
+                continue
+            if i + 1 < len(m) and m[i + 1] not in _CJK_STOPCHARS:
+                out.append(m[i] + m[i + 1])
+            elif len(m) == 1:
+                out.append(m[i])
     return out
 
 

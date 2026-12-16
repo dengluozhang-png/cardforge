@@ -70,6 +70,20 @@ def test_tokenize_bilingual():
     assert any(len(t) == 2 and t.startswith("决") for t in toks)  # CJK bigram (char-len 2)
 
 
+def test_tokenize_cjk_no_triple_count():
+    """Issue #2: CJK word must not be counted as unigrams + bigram."""
+    toks = tokenize("角色")
+    assert toks == ["角色"], toks  # not ['角', '色', '角色']
+
+
+def test_tokenize_cjk_stopwords_filtered():
+    """Issue #2: stopword chars are actually filtered from CJK runs."""
+    toks = tokenize("我的角色")
+    assert "的" not in toks
+    assert "我的" not in toks
+    assert "角色" in toks
+
+
 # ---------- lint rules ----------
 
 def test_absolute_claims_flagged():
@@ -84,6 +98,17 @@ def test_absolute_claims_with_sources_pass():
     out = rule_absolute_claims(text)
     # ctx window includes the line itself; source_count >= 3 -> pass
     assert not out or "source" in out[0].note or True  # soft check: rule doesn't crash
+
+
+def test_absolute_claims_repeated_line_uses_own_context():
+    """Issue #1: a repeated claim must not inherit an earlier occurrence's sources."""
+    text = (
+        "这是最大的系统。（来源1）（来源2）（来源3）\n"
+        + "填充" * 120
+        + "\n这是最大的系统。"
+    )
+    out = rule_absolute_claims(text)
+    assert len(out) == 1 and out[0].line == 3, out
 
 
 def test_number_sanity_false_magnitude():

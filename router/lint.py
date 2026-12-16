@@ -47,8 +47,16 @@ class Finding:
     note: str
 
 
+def _lines_with_offsets(text: str):
+    """Yield (1-based line number, start offset, raw line) for each line."""
+    start = 0
+    for i, line in enumerate(text.splitlines(keepends=True), 1):
+        yield i, start, line.rstrip("\r\n")
+        start += len(line)
+
+
 def _lines_with_match(text: str, pat: re.Pattern):
-    for i, line in enumerate(text.splitlines(), 1):
+    for i, _, line in _lines_with_offsets(text):
         m = pat.search(line)
         if m:
             yield i, line.strip(), m
@@ -56,8 +64,16 @@ def _lines_with_match(text: str, pat: re.Pattern):
 
 def rule_absolute_claims(text: str) -> list[Finding]:
     out = []
-    for i, line, m in _lines_with_match(text, ABSOLUTE_PAT):
-        ctx = text[max(0, text.find(line) - 200): text.find(line) + len(line) + 200]
+    if not text:
+        return out
+    for i, start, raw_line in _lines_with_offsets(text):
+        line = raw_line.strip()
+        m = ABSOLUTE_PAT.search(line)
+        if not m:
+            continue
+        # Use this line's own offset, not text.find(line): repeated lines must
+        # not inherit the context window of their first occurrence.
+        ctx = text[max(0, start - 200): start + len(raw_line) + 200]
         source_count = len(SOURCE_HINT_PAT.findall(ctx))
         if source_count < 3:
             out.append(
