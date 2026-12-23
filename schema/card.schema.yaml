@@ -1,7 +1,9 @@
-# cardforge 方法论卡片 schema v1.0
-# 双卡绑定：cards/<id>/card.yaml（机器卡，路由器消费）+ cards/<id>/card.md（人读卡）
+# cardforge 方法论卡片 schema v2.0（兼容 v1.0 扁平结构）
+# 双卡绑定：cards/<id>/card.yaml（机器卡，编译器与路由表消费）+ cards/<id>/card.md（人读卡）
+# 可一键编译为标准 SKILL.md（dist/skills/<id>/SKILL.md）及 Orchestrator 总路由表（cards/REGISTRY.md）
 # id 使用语义 slug（内容即 ID，天然防编号冲突）
 
+# --- v1.0 核心字段 ---
 id: str          # 必填，语义 slug，如 "strawman-detection"
 name: str        # 必填，人类可读名
 one_liner: str   # 必填，一句话核心逻辑
@@ -22,6 +24,13 @@ source: str      # 必填，淬炼出处（build-time provenance）——两种�
                  #  裸自由文本不合规（见 CONTRIBUTING 锚点要求）
 confidence: float # 必填，0.0-1.0
 related: [str]   # 可选，关联卡 id（路由组合用）
+
+# --- v2.0 多专家编排契约（保持扁平 YAML，零依赖兼容）---
+execution_tier: str     # 必填，建议执行档位: deterministic | fast_llm | reasoning_llm | human_gate
+blind_spots: [str]      # 必填，≥1 条；本方法论明确覆盖不到的盲区与失效边界（防专家越界答题）
+handoff_to: [str]       # 可选，触发盲区/超出边界时推荐交接的卡片 id
+handoff_requires: [str] # 可选，调用本卡所需的最小结构化输入契约
+handoff_produces: [str] # 可选，本卡交付给下游专家/协调者的结构化输出契约
 
 # --- card.md 对应结构（frontmatter 绑定 yaml）---
 # ---

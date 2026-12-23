@@ -18,3 +18,10 @@ lint_rules: []
 source: "crucible debate #149 Phase 2 emergence, 2026-08-15, 2S-grade contribution"
 confidence: 0.85
 related: ["three-stage-reincarnation", "blind-spot-field"]
+execution_tier: human_gate
+blind_spots:
+  - "Applies to capability-architecture domains only; does not cover companion/character-product domains"
+  - "Legal liability mapping depends on jurisdiction and organizational DCO policy"
+handoff_to: ["blind-spot-field", "three-stage-reincarnation"]
+handoff_requires: ["system dependency graph or workflow description", "commit/accountability policy"]
+handoff_produces: ["runtime vs build-time role classification", "dual-chain separation checklist"]

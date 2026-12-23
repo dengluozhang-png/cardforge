@@ -18,3 +18,10 @@ lint_rules: []
 source: "crucible system IDENTITY design, 8 roles all compliant, formalized 2026-08-15 (original card #261)"
 confidence: 0.85
 related: ["runtime-buildtime-separation", "three-stage-reincarnation"]
+execution_tier: reasoning_llm
+blind_spots:
+  - "Cannot verify whether a declared mitigation mechanism is actually executed in CI or runtime"
+  - "Not a substitute for automated permission boundaries or capability sandboxing"
+handoff_to: ["runtime-buildtime-separation", "decision-three-questions"]
+handoff_requires: ["agent or expert role definition", "intended operational scope"]
+handoff_produces: ["non-empty blind_spots list", "specific failure modes with calibration/handoff targets"]

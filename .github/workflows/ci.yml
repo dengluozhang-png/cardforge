@@ -18,6 +18,10 @@ jobs:
           python -m pip install pytest
           python -m pytest tests/ -q
 
+      - name: Validate schema v2 & generated SKILL.md / registry
+        run: |
+          python scripts/export_skills.py --check
+
       # Crit's acceptance challenge: "scan your own README with your own cards"
       # Non-blocking by design: deterministic rules have known false-positive
       # modes (self-referential docs, polysemous absolutes) — findings are
