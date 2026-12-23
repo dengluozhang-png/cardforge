@@ -18,3 +18,10 @@ lint_rules: []
 source: "crucible debate system, 148 sessions, formalized 2026-08-15 (original card #262)"
 confidence: 0.85
 related: ["blind-spot-field", "strawman-detection"]
+execution_tier: reasoning_llm
+blind_spots:
+  - "Measures epistemic quality of revisions, not factual correctness of the final consensus"
+  - "Breaks down under strong power asymmetry or forced compliance between agents/users"
+handoff_to: ["strawman-detection", "decision-three-questions"]
+handoff_requires: ["prior stance and new evidence/rebuttal turn", "revision statement"]
+handoff_produces: ["revision quality grade (structural/conditional/social)", "logged assumption delta"]

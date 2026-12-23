@@ -18,3 +18,10 @@ lint_rules: ["no-baseline: decision doc lacking verifiable data reference", "mis
 source: "crucible system lead role SOAL, formalized 2026-08-15 (original card #260)"
 confidence: 0.9
 related: ["strawman-detection", "runtime-buildtime-separation"]
+execution_tier: reasoning_llm
+blind_spots:
+  - "Cannot supply missing empirical baselines without running measurements or reading primary sources"
+  - "Deterministic lint gates only detect missing keywords; semantic rigor still requires an LLM judge or human reviewer"
+handoff_to: ["strawman-detection", "blind-spot-field"]
+handoff_requires: ["proposed decision statement", "time/reversibility/blast-radius context"]
+handoff_produces: ["graded review depth (Q1/Q1+Q2/Q1+Q2+Q3)", "baseline references, worst-3 triggers, concrete objector reasoning"]

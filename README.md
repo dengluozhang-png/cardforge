@@ -38,31 +38,42 @@ decision-gates       # no-baseline / missing-opposition 门控
 ## 使用
 
 ```bash
-# 路由：问题 → 方法卡（零依赖，Python 3.9+）
+# 校验 schema v2.0 并编译标准 SKILL.md + 多专家总路由表（零依赖，Python 3.9+）
+python3 scripts/export_skills.py
+# 产出：
+#   dist/skills/<slug>/SKILL.md   标准 Agent Skill（渐进式披露，供多专家编排器按需加载）
+#   cards/REGISTRY.md             紧凑路由表（含执行档位、盲区与 handoff 目标）
+#   cards/registry.json           机器可读 manifest（供框架/MCP 直接消费）
+
+# CI 校验：schema v2.0 + 双卡绑定 + 产物一致性检查
+python3 scripts/export_skills.py --check
+
+# 离线 fallback 路由：问题 → 方法卡（含 execution_tier / blind_spots / handoff_to）
 python3 router/cardforge_router.py "before committing to the architecture decision, go or no-go"
-# [t1]   4.9261  decision-three-questions  — Progressive Decision Three-Questions
+# [t1 | reasoning_llm]   2.8454  decision-three-questions  — Progressive Decision Three-Questions -> handoff: strawman-detection, blind-spot-field
 
-# Lint：确定性声明质检（T1 规则，CI 友好）
-python3 router/lint.py scan docs/decision.md          # 扫描绝对性声明/伪数量级/决策门控
+# Lint：T1 确定性前置质检（CI 友好）+ T2 LLM Judge 审查提示词生成
+python3 router/lint.py scan docs/decision.md          # 扫描绝对性声明/伪数量级/决策门控（warn only）
 python3 router/lint.py diff --source src.txt --paraphrase attack.txt  # 稼草人检测
+python3 router/lint.py judge-prompt docs/decision.md --card decision-three-questions  # 生成 T2 LLM Judge Prompt
 
-# 测试（含双卡绑定校验）
+# 测试（含双卡绑定 + schema v2 + SKILL.md 导出校验）
 python3 -m pytest tests/ -q
 ```
 
 **已知误报模式**（诚实披露）：确定性规则有盲区——规则自身文档含触发词（自指误报）、多义词（“张力未完全消解”的“完全”非绝对性声明）。因此 lint 输出是 **warn 不是 error**，CI 不阻塞；人来裁决。
 
-## 架构
+## 架构（适配多专家体系）
 
 ```
-L1 Spec     卡片格式规范（YAML 机器卡 + MD 人读卡，双卡绑定）
-L2 Capture  沉淀管线（辩论 → 贡献评级 → 格式化 → 去重 → 注册）
-L3 Route    路由引擎（关键词 → TF-IDF → 规则 → embedding，四层降级可插拔）
-L4 Invoke   调用运行时（agent 插件 / claim-lint）
+L1 Spec     卡片格式规范 v2.0（YAML 机器卡 + MD 人读卡，含 execution_tier / blind_spots / handoff 契约）
+L2 Compile  SKILL.md 编译器（scripts/export_skills.py → dist/skills/*/SKILL.md + REGISTRY.md + registry.json）
+L3 Capture  沉淀管线（辩论 → 贡献评级 → 格式化 → 去重 → 注册）
+L4 Route    主路径：Orchestrator 读取 REGISTRY.md 语义路由 + 盲区 handoff；离线 fallback：router/cardforge_router.py
 L5 Cards    种子卡库（本仓库 cards/）
 ```
 
-**双格式是设计，不是债**：`card.yaml` 给路由器和 agent 消费，`card.md` 给人读。一张方法论卡 = 机器可路由的决策程序 + 人类可读的淬炼叙事。
+**双格式是设计，不是债**：`card.yaml` 给编译器/编排器消费，`card.md` 给人读，编译后的 `SKILL.md` 给现代多专家 Agent 框架按需加载。一张方法论卡 = 可审计的专家协议 + 人类可读的淬炼叙事。
 
 ## 种子卡（第一批，6 张）
 

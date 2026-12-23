@@ -18,3 +18,10 @@ lint_rules: ["paraphrase-diff: flag attacked positions that don't match quoted s
 source: "crucible debate #149 prep, 2026-08-15, 8-role debate system (original card #259)"
 confidence: 0.85
 related: ["decision-three-questions", "position-revision-incentive"]
+execution_tier: fast_llm
+blind_spots:
+  - "L1 position-diff requires verbatim source text; cannot detect misrepresentation in paraphrase-only threads"
+  - "Detecting a fallacy does not disprove the opponent's conclusion"
+handoff_to: ["position-revision-incentive", "decision-three-questions"]
+handoff_requires: ["original source statement", "paraphrase or rebuttal text"]
+handoff_produces: ["failing layer diagnosis (L1 position / L2 evidence / L3 reasoning)", "evidence-grounded correction"]

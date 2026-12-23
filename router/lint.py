@@ -83,12 +83,33 @@ def rule_absolute_claims(text: str) -> list[Finding]:
     return out
 
 
+def _extract_anchor_numbers(line: str) -> list[float]:
+    """Extract numeric literals while ignoring standalone calendar years (1900-2100).
+
+    Values with attached units (e.g. ``2000ms``, ``2048MB``, ``1920px``) are kept.
+    """
+    nums: list[float] = []
+    for m in NUMBER_PAT.finditer(line):
+        raw = m.group(0)
+        val = float(raw)
+        if raw.isdigit() and len(raw) == 4 and 1900 <= int(raw) <= 2100:
+            before = line[m.start() - 1] if m.start() > 0 else ""
+            after = line[m.end()] if m.end() < len(line) else ""
+            is_standalone = (not before or not before.isalnum()) and (
+                not after or (not after.isalpha() and after not in "%‰×")
+            )
+            if is_standalone:
+                continue
+        nums.append(val)
+    return nums
+
+
 def rule_number_sanity(text: str) -> list[Finding]:
     out = []
     lines = text.splitlines()
     for i, line in enumerate(lines):
         if MAGNITUDE_PAT.search(line):
-            nums = [float(n) for n in NUMBER_PAT.findall(line)]
+            nums = _extract_anchor_numbers(line)
             if len(nums) >= 2:
                 a, b = max(nums), min(nums)
                 ratio = a / b if b else float("inf")
@@ -99,7 +120,7 @@ def rule_number_sanity(text: str) -> list[Finding]:
                     )
         for m in MULTIPLE_PAT.finditer(line):
             claimed = float(m.group(1))
-            others = [float(n) for n in NUMBER_PAT.findall(line) if abs(float(n) - claimed) > 1e-9]
+            others = [n for n in _extract_anchor_numbers(line) if abs(n - claimed) > 1e-9]
             # heuristic: if two anchor numbers present, recompute
             if len(others) >= 2:
                 ratio = max(others) / min(others) if min(others) else float("inf")
@@ -171,8 +192,73 @@ def scan(paths: list[str], as_json: bool = False) -> int:
     return len(findings)
 
 
+def build_judge_prompt(text: str, card_slug: str = "decision-three-questions") -> str:
+    """Build a structured T2 LLM Judge prompt using a card's steps, blind spots, and T1 warnings."""
+    from pathlib import Path
+
+    scripts_dir = Path(__file__).resolve().parent.parent / "scripts"
+    if str(scripts_dir) not in sys.path:
+        sys.path.insert(0, str(scripts_dir))
+    from export_skills import CARD_ROOT, load_all_cards
+
+    cards = {rec["data"]["id"]: rec["data"] for rec in load_all_cards(CARD_ROOT)}
+    if card_slug not in cards:
+        raise ValueError(f"unknown card slug '{card_slug}'; available: {', '.join(sorted(cards))}")
+    card = cards[card_slug]
+
+    t1_findings = rule_absolute_claims(text) + rule_number_sanity(text) + rule_decision_gates(text)
+    hints_block = (
+        "\n".join(f"- [{f.rule}] L{f.line}: {f.note} (excerpt: {f.excerpt})" for f in t1_findings)
+        if t1_findings
+        else "- (no deterministic T1 warnings)"
+    )
+    steps_block = "\n".join(f"{i}. {s}" for i, s in enumerate(card.get("steps", []), 1))
+    blind_block = "\n".join(f"- {b}" for b in card.get("blind_spots", []))
+    fail_block = "\n".join(f"- {f}" for f in card.get("failure_conditions", []))
+    handoff_to = ", ".join(card.get("handoff_to") or []) or "none"
+
+    max_ticks = max((len(m.group(0)) for m in re.finditer(r"`+", text)), default=0)
+    fence = "`" * max(3, max_ticks + 1)
+
+    return f"""# Method-Card Review Prompt (T2 LLM Judge)
+
+You are evaluating a document using the **{card['name']}** (`{card['id']}`) method card.
+Recommended execution tier: `{card.get('execution_tier', 'reasoning_llm')}`.
+
+## Review Procedure
+{steps_block}
+
+## Method Blind Spots (escalate/handoff if triggered)
+{blind_block}
+Recommended handoff targets: {handoff_to}
+
+## Failure Conditions to Avoid
+{fail_block}
+
+## Deterministic T1 Pre-Check Hints (advisory only — verify semantically)
+{hints_block}
+
+## Required JSON Output
+Return ONLY valid JSON with:
+{{
+  "card_id": "{card['id']}",
+  "verdict": "pass | warn | insufficient_evidence | handoff",
+  "findings": [
+    {{"step": "1", "issue": "...", "evidence": "exact quote from document", "severity": "low | medium | high"}}
+  ],
+  "triggered_blind_spots": ["..."],
+  "handoff_to": ["..."]
+}}
+
+## Document Under Review
+{fence}markdown
+{text.rstrip()}
+{fence}
+"""
+
+
 def main() -> None:
-    ap = argparse.ArgumentParser(description="cardforge T1 lint runner")
+    ap = argparse.ArgumentParser(description="cardforge T1 lint runner + T2 LLM Judge prompt builder")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("scan")
     s.add_argument("paths", nargs="+")
@@ -180,17 +266,30 @@ def main() -> None:
     d = sub.add_parser("diff")
     d.add_argument("--source", required=True)
     d.add_argument("--paraphrase", required=True)
+    j = sub.add_parser("judge-prompt")
+    j.add_argument("path")
+    j.add_argument("--card", default="decision-three-questions")
     args = ap.parse_args()
 
     if args.cmd == "scan":
         sys.exit(min(scan(args.paths, args.json), 1))
     elif args.cmd == "diff":
-        src = open(args.source, encoding="utf-8").read()
-        par = open(args.paraphrase, encoding="utf-8").read()
+        with open(args.source, encoding="utf-8") as f:
+            src = f.read()
+        with open(args.paraphrase, encoding="utf-8") as f:
+            par = f.read()
         findings = rule_paraphrase_diff(src, par)
         for f in findings:
             print(f"[{f.rule}] L{f.line}: {f.note}")
         sys.exit(min(len(findings), 1))
+    elif args.cmd == "judge-prompt":
+        with open(args.path, encoding="utf-8") as f:
+            text = f.read()
+        try:
+            print(build_judge_prompt(text, card_slug=args.card))
+        except ValueError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            sys.exit(1)
 
 
 if __name__ == "__main__":

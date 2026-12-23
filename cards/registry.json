@@ -1,0 +1,260 @@
+{
+  "schema_version": "2.0",
+  "cards": [
+    {
+      "id": "blind-spot-field",
+      "name": "Blind-Spot Self-Declaration Field",
+      "one_liner": "Agent role definitions must declare blind spots (non-empty, specific, with mitigation) — blind spots are routing metadata, more informative than capability claims.",
+      "type_main": "design",
+      "type_sub": [
+        "multi-agent",
+        "persona",
+        "trust"
+      ],
+      "triggers": [
+        "agent persona design",
+        "multi-agent roles",
+        "role definition",
+        "sycophancy prevention",
+        "trust routing"
+      ],
+      "toolization": "t3",
+      "execution_tier": "reasoning_llm",
+      "blind_spots": [
+        "Cannot verify whether a declared mitigation mechanism is actually executed in CI or runtime",
+        "Not a substitute for automated permission boundaries or capability sandboxing"
+      ],
+      "handoff_to": [
+        "runtime-buildtime-separation",
+        "decision-three-questions"
+      ],
+      "handoff_requires": [
+        "agent or expert role definition",
+        "intended operational scope"
+      ],
+      "handoff_produces": [
+        "non-empty blind_spots list",
+        "specific failure modes with calibration/handoff targets"
+      ],
+      "related": [
+        "runtime-buildtime-separation",
+        "three-stage-reincarnation"
+      ],
+      "confidence": 0.85,
+      "skill_path": "dist/skills/blind-spot-field/SKILL.md"
+    },
+    {
+      "id": "decision-three-questions",
+      "name": "Progressive Decision Three-Questions",
+      "one_liner": "Match review depth to decision irreversibility: simple=Q1, medium=Q1+Q2, major=Q1+Q2+Q3 — baseline data, worst-3 outcomes, who objects.",
+      "type_main": "decision",
+      "type_sub": [
+        "governance",
+        "risk",
+        "lint"
+      ],
+      "triggers": [
+        "technical choice",
+        "architecture decision",
+        "go no-go",
+        "risk review",
+        "before committing",
+        "decision review"
+      ],
+      "toolization": "t1",
+      "execution_tier": "reasoning_llm",
+      "blind_spots": [
+        "Cannot supply missing empirical baselines without running measurements or reading primary sources",
+        "Deterministic lint gates only detect missing keywords; semantic rigor still requires an LLM judge or human reviewer"
+      ],
+      "handoff_to": [
+        "strawman-detection",
+        "blind-spot-field"
+      ],
+      "handoff_requires": [
+        "proposed decision statement",
+        "time/reversibility/blast-radius context"
+      ],
+      "handoff_produces": [
+        "graded review depth (Q1/Q1+Q2/Q1+Q2+Q3)",
+        "baseline references, worst-3 triggers, concrete objector reasoning"
+      ],
+      "related": [
+        "strawman-detection",
+        "runtime-buildtime-separation"
+      ],
+      "confidence": 0.9,
+      "skill_path": "dist/skills/decision-three-questions/SKILL.md"
+    },
+    {
+      "id": "position-revision-incentive",
+      "name": "Position-Revision Incentive",
+      "one_liner": "Score and record position revisions, not victories — debate systems produce knowledge only when changing one's mind under evidence is the rewarded move.",
+      "type_main": "debate",
+      "type_sub": [
+        "multi-agent",
+        "incentive-design",
+        "governance"
+      ],
+      "triggers": [
+        "debate system design",
+        "agent argumentation",
+        "multi-agent disagreement",
+        "sycophancy",
+        "debate scoring"
+      ],
+      "toolization": "t3",
+      "execution_tier": "reasoning_llm",
+      "blind_spots": [
+        "Measures epistemic quality of revisions, not factual correctness of the final consensus",
+        "Breaks down under strong power asymmetry or forced compliance between agents/users"
+      ],
+      "handoff_to": [
+        "strawman-detection",
+        "decision-three-questions"
+      ],
+      "handoff_requires": [
+        "prior stance and new evidence/rebuttal turn",
+        "revision statement"
+      ],
+      "handoff_produces": [
+        "revision quality grade (structural/conditional/social)",
+        "logged assumption delta"
+      ],
+      "related": [
+        "blind-spot-field",
+        "strawman-detection"
+      ],
+      "confidence": 0.85,
+      "skill_path": "dist/skills/position-revision-incentive/SKILL.md"
+    },
+    {
+      "id": "runtime-buildtime-separation",
+      "name": "Runtime/Build-time Role Separation",
+      "one_liner": "One question splits safe from unsafe persona use: would CI break because of this role? Runtime roles are architectural debt; build-time roles are trust infrastructure.",
+      "type_main": "architecture",
+      "type_sub": [
+        "multi-agent",
+        "governance",
+        "provenance"
+      ],
+      "triggers": [
+        "persona in CI",
+        "agent role dependency",
+        "accountability chain",
+        "commit signing",
+        "provenance",
+        "agent liability"
+      ],
+      "toolization": "t3",
+      "execution_tier": "human_gate",
+      "blind_spots": [
+        "Applies to capability-architecture domains only; does not cover companion/character-product domains",
+        "Legal liability mapping depends on jurisdiction and organizational DCO policy"
+      ],
+      "handoff_to": [
+        "blind-spot-field",
+        "three-stage-reincarnation"
+      ],
+      "handoff_requires": [
+        "system dependency graph or workflow description",
+        "commit/accountability policy"
+      ],
+      "handoff_produces": [
+        "runtime vs build-time role classification",
+        "dual-chain separation checklist"
+      ],
+      "related": [
+        "three-stage-reincarnation",
+        "blind-spot-field"
+      ],
+      "confidence": 0.85,
+      "skill_path": "dist/skills/runtime-buildtime-separation/SKILL.md"
+    },
+    {
+      "id": "strawman-detection",
+      "name": "Strawman Detection — Three-Layer Location",
+      "one_liner": "Identify fallacies by first locating WHICH layer fails (position/evidence/reasoning), then naming the fallacy — never lead with the label.",
+      "type_main": "review",
+      "type_sub": [
+        "argumentation",
+        "debate",
+        "lint"
+      ],
+      "triggers": [
+        "misrepresentation",
+        "strawman",
+        "so you're saying",
+        "fallacy detection",
+        "argument quality",
+        "rebuttal review"
+      ],
+      "toolization": "t1",
+      "execution_tier": "fast_llm",
+      "blind_spots": [
+        "L1 position-diff requires verbatim source text; cannot detect misrepresentation in paraphrase-only threads",
+        "Detecting a fallacy does not disprove the opponent's conclusion"
+      ],
+      "handoff_to": [
+        "position-revision-incentive",
+        "decision-three-questions"
+      ],
+      "handoff_requires": [
+        "original source statement",
+        "paraphrase or rebuttal text"
+      ],
+      "handoff_produces": [
+        "failing layer diagnosis (L1 position / L2 evidence / L3 reasoning)",
+        "evidence-grounded correction"
+      ],
+      "related": [
+        "decision-three-questions",
+        "position-revision-incentive"
+      ],
+      "confidence": 0.85,
+      "skill_path": "dist/skills/strawman-detection/SKILL.md"
+    },
+    {
+      "id": "three-stage-reincarnation",
+      "name": "Three-Stage Reincarnation of Roles",
+      "one_liner": "What dies in 'personas are dead' is runtime entity-hood; roles reincarnate as build-time provenance, relational warmth, and interface blind-spot declarations.",
+      "type_main": "design",
+      "type_sub": [
+        "narrative",
+        "multi-agent",
+        "organizational"
+      ],
+      "triggers": [
+        "persona vs skills",
+        "role design",
+        "de-roleing",
+        "skills-based organization",
+        "agent narrative",
+        "persona backlash"
+      ],
+      "toolization": "t3",
+      "execution_tier": "reasoning_llm",
+      "blind_spots": [
+        "Design heuristic only — unfalsifiable as a predictive causal theory",
+        "Does not cover user-facing persona UX copywriting or legal accountability assignment"
+      ],
+      "handoff_to": [
+        "runtime-buildtime-separation",
+        "blind-spot-field"
+      ],
+      "handoff_requires": [
+        "existing persona-based agent architecture or narrative draft"
+      ],
+      "handoff_produces": [
+        "three-channel role migration map (provenance / warmth / blind-spots)"
+      ],
+      "related": [
+        "runtime-buildtime-separation",
+        "blind-spot-field",
+        "position-revision-incentive"
+      ],
+      "confidence": 0.8,
+      "skill_path": "dist/skills/three-stage-reincarnation/SKILL.md"
+    }
+  ]
+}

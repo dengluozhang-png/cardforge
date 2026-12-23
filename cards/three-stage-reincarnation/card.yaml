@@ -18,3 +18,10 @@ lint_rules: []
 source: "crucible debate #149, 2026-08-15, 8-role system, 2S-grade contribution"
 confidence: 0.8
 related: ["runtime-buildtime-separation", "blind-spot-field", "position-revision-incentive"]
+execution_tier: reasoning_llm
+blind_spots:
+  - "Design heuristic only — unfalsifiable as a predictive causal theory"
+  - "Does not cover user-facing persona UX copywriting or legal accountability assignment"
+handoff_to: ["runtime-buildtime-separation", "blind-spot-field"]
+handoff_requires: ["existing persona-based agent architecture or narrative draft"]
+handoff_produces: ["three-channel role migration map (provenance / warmth / blind-spots)"]

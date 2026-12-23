@@ -149,3 +149,92 @@ def test_paraphrase_diff_faithful_pass():
     par = "The method works when baseline data is available and verified.\n"
     out = rule_paraphrase_diff(src, par)
     assert not out
+
+
+# ---------- schema v2 & SKILL.md exporter ----------
+
+def test_schema_v2_and_skill_export():
+    scripts_dir = Path(__file__).resolve().parent.parent / "scripts"
+    sys.path.insert(0, str(scripts_dir))
+    import export_skills  # noqa: E402
+
+    errors, outputs = export_skills.build_artifacts(CARD_ROOT)
+    assert not errors, f"schema v2 validation errors: {errors}"
+    assert len(outputs) == 8  # 6 SKILL.md + REGISTRY.md + registry.json
+    for path, expected in outputs.items():
+        assert path.exists(), f"missing generated artifact: {path}"
+        assert path.read_text(encoding="utf-8") == expected, f"stale artifact: {path}"
+
+
+def test_schema_v2_rejects_empty_blind_spots():
+    scripts_dir = Path(__file__).resolve().parent.parent / "scripts"
+    sys.path.insert(0, str(scripts_dir))
+    import export_skills  # noqa: E402
+
+    records = export_skills.load_all_cards(CARD_ROOT)
+    records[0]["data"]["blind_spots"] = []
+    errors = export_skills.validate_cards(records)
+    assert any("blind_spots" in e for e in errors), errors
+
+
+def test_router_exposes_multi_expert_fields():
+    hits = route("before committing to the architecture decision, go/no-go risk review")
+    assert hits
+    top = hits[0]
+    assert top["execution_tier"] in ("deterministic", "fast_llm", "reasoning_llm", "human_gate")
+    assert isinstance(top["blind_spots"], list) and top["blind_spots"]
+    assert "handoff_to" in top
+    assert top["skill_path"].endswith("/SKILL.md")
+
+
+def test_number_sanity_ignores_calendar_years():
+    text = "In 2026 latency dropped from 500ms to 50ms — an order of magnitude (10x).\n"
+    out = rule_number_sanity(text)
+    assert not out, out
+
+
+def test_build_judge_prompt_includes_card_and_hints():
+    from lint import build_judge_prompt  # noqa: E402
+
+    doc = "Major architecture decision: migrate everything because it feels cleaner.\n"
+    prompt = build_judge_prompt(doc, card_slug="decision-three-questions")
+    assert "Progressive Decision Three-Questions" in prompt
+    assert "Method Blind Spots" in prompt
+    assert "no-baseline" in prompt
+    assert "insufficient_evidence" in prompt
+
+
+def test_number_sanity_keeps_unit_numbers_in_year_range():
+    """Crit #1: 2000ms must not be stripped as a calendar year."""
+    text = "Latency dropped from 2000ms to 1000ms — an order of magnitude!\n"
+    out = rule_number_sanity(text)
+    assert out and "2.0x" in out[0].note, out
+
+
+def test_build_judge_prompt_escapes_code_fence():
+    """Crit #2: triple backticks inside the document must not break the outer fence."""
+    from lint import build_judge_prompt  # noqa: E402
+
+    doc = "Sample:\n```python\nprint(1)\n```\nDone."
+    prompt = build_judge_prompt(doc, card_slug="decision-three-questions")
+    assert "````markdown\n" in prompt
+    assert prompt.rstrip().endswith("````")
+
+
+def test_export_detects_orphan_skill_dir():
+    """Crit #3: stale skill directories without a source card must be detected."""
+    import tempfile
+
+    scripts_dir = Path(__file__).resolve().parent.parent / "scripts"
+    sys.path.insert(0, str(scripts_dir))
+    import export_skills  # noqa: E402
+
+    with tempfile.TemporaryDirectory() as tmp:
+        dist = Path(tmp)
+        (dist / "valid-card").mkdir()
+        (dist / "orphan-card").mkdir()
+        orphans = export_skills.find_orphan_skill_dirs({"valid-card"}, dist_skills=dist)
+        assert orphans == ["orphan-card"], orphans
+
+
+

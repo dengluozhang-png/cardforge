@@ -77,6 +77,11 @@ class Card:
     related: list[str]
     source: str = ""
     failure_conditions: list[str] = field(default_factory=list)
+    execution_tier: str = "reasoning_llm"
+    blind_spots: list[str] = field(default_factory=list)
+    handoff_to: list[str] = field(default_factory=list)
+    handoff_requires: list[str] = field(default_factory=list)
+    handoff_produces: list[str] = field(default_factory=list)
 
     @property
     def doc(self) -> str:
@@ -84,34 +89,15 @@ class Card:
 
 
 def load_cards(root: Path = CARD_ROOT) -> list[Card]:
-    """Minimal YAML subset parser for card.yaml (avoids PyYAML dependency).
+    """Load card.yaml files using the shared flat YAML parser in scripts/export_skills.py."""
+    scripts_dir = Path(__file__).resolve().parent.parent / "scripts"
+    if str(scripts_dir) not in sys.path:
+        sys.path.insert(0, str(scripts_dir))
+    from export_skills import parse_flat_yaml
 
-    Supports the cardforge schema's flat + list fields. Fails loudly on
-    unknown structure so schema drift is caught early.
-    """
     cards: list[Card] = []
     for yml in sorted(root.glob("*/card.yaml")):
-        data: dict = {}
-        current_list: str | None = None
-        for raw in yml.read_text(encoding="utf-8").splitlines():
-            line = raw.rstrip()
-            if not line or line.lstrip().startswith("#"):
-                continue
-            m = re.match(r"^(\w[\w_]*):\s*(.*)$", line)
-            if m and not line.startswith((" ", "-")):
-                key, val = m.group(1), m.group(2).strip()
-                if val.startswith("[") and val.endswith("]"):
-                    data[key] = [v.strip().strip('"') for v in val[1:-1].split(",") if v.strip()]
-                    current_list = None
-                elif val == "":
-                    data[key] = []
-                    current_list = key  # subsequent "- item" lines append here
-                else:
-                    data[key] = val.strip('"')
-                    current_list = None
-            elif line.lstrip().startswith("- ") and current_list:
-                item = line.lstrip()[2:].strip()
-                data[current_list].append(item.strip('"'))
+        data = parse_flat_yaml(yml.read_text(encoding="utf-8"), yml)
         cards.append(
             Card(
                 slug=data.get("id", yml.parent.name),
@@ -123,6 +109,11 @@ def load_cards(root: Path = CARD_ROOT) -> list[Card]:
                 related=data.get("related", []),
                 source=data.get("source", ""),
                 failure_conditions=data.get("failure_conditions", []),
+                execution_tier=data.get("execution_tier", "reasoning_llm"),
+                blind_spots=data.get("blind_spots", []),
+                handoff_to=data.get("handoff_to", []),
+                handoff_requires=data.get("handoff_requires", []),
+                handoff_produces=data.get("handoff_produces", []),
             )
         )
     if not cards:
@@ -188,15 +179,19 @@ def route(question: str, top_k: int = 3) -> list[dict]:
                 "name": c.name,
                 "score": round(score, 4),
                 "toolization": c.toolization,
+                "execution_tier": c.execution_tier,
                 "one_liner": c.one_liner,
+                "blind_spots": c.blind_spots,
+                "handoff_to": c.handoff_to,
                 "path": str(CARD_ROOT / slug),
+                "skill_path": f"dist/skills/{slug}/SKILL.md",
             }
         )
     return out
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="cardforge method-card router")
+    ap = argparse.ArgumentParser(description="cardforge method-card router (offline fallback)")
     ap.add_argument("question")
     ap.add_argument("--top-k", type=int, default=3)
     ap.add_argument("--json", action="store_true")
@@ -209,7 +204,11 @@ def main() -> None:
             print("no matching cards")
             return
         for r in results:
-            print(f"[{r['toolization']:>2}] {r['score']:>8.4f}  {r['slug']}  — {r['name']}")
+            handoff = f" -> handoff: {', '.join(r['handoff_to'])}" if r["handoff_to"] else ""
+            print(
+                f"[{r['toolization']:>2} | {r['execution_tier']}] "
+                f"{r['score']:>8.4f}  {r['slug']}  — {r['name']}{handoff}"
+            )
 
 
 if __name__ == "__main__":
